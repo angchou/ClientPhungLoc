@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@keyframes slideOutLeft {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+}
+
+.animate-slideOut {
+  animation: slideOutLeft 0.3s ease-in forwards;
+}
+
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-120%); /* nằm ngoài màn hình bên trái */
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slideIn {
+  animation: slideInLeft 0.35s ease-out;
+}
+
+/* Tắt mũi tên cho Chrome, Safari, Edge, Opera */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Tắt mũi tên cho Firefox */
+input[type="number"] {
+  -moz-appearance: textfield;
+}

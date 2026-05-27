@@ -45,6 +45,8 @@ export default function ProductPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [formData, setFormData] = useState(null);
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const [showDisableConfirm, setShowDisableConfirm] = useState(false);
+  const [showEnableConfirm, setShowEnableConfirm] = useState(false);
 
   const selectedCategory = categories.find(
     (c) => c.maLoai === formData?.maLoai,
@@ -203,6 +205,7 @@ export default function ProductPage() {
     fetchDisabledProduct();
     setSelectedItem(null);
     setFile(null);
+    setShowEnableConfirm(false);
 
     addToast(response.message, "success");
   };
@@ -216,6 +219,7 @@ export default function ProductPage() {
     fetchEnabledProduct();
     setSelectedItem(null);
     setFile(null);
+    setShowDisableConfirm(false);
 
     addToast(response.message, "success");
   };
@@ -267,7 +271,6 @@ export default function ProductPage() {
 
   return (
     <div className="flex w-full h-[90vh] bg-gray-50 font-sans text-gray-800">
-      {/* ================= CỘT TRÁI: DANH SÁCH & TABS ================= */}
       <div className="flex-1 flex flex-col border-r border-gray-50">
         <header className="bg-white px-6 pt-4 flex flex-col justify-between  border-b border-gray-200 shadow-sm z-10">
           <div className="flex justify-between items-center mb-4">
@@ -279,7 +282,6 @@ export default function ProductPage() {
                 Quản lý sản phẩm, danh mục và giá bán
               </p>
             </div>
-            {/* Chỉ hiện nút Thêm ở Tab Đang bán hoặc Tab Loại SP */}
             <button
               onClick={handleAddNew}
               className="bg-[#2e946d] flex items-center gap-2 text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-[#257a59] transition-all active:scale-95"
@@ -289,7 +291,6 @@ export default function ProductPage() {
             </button>
           </div>
 
-          {/* Tabs */}
           <div className="flex gap-6 mt-2">
             <button
               onClick={() => handleTabChange(1)}
@@ -318,7 +319,7 @@ export default function ProductPage() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto no-scrollbar p-6">
           {/* HIỂN THỊ DANH SÁCH SẢN PHẨM (Tab 1 & 0) */}
           {activeTab !== 2 && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -449,7 +450,6 @@ export default function ProductPage() {
         </main>
       </div>
 
-      {/* ================= CỘT PHẢI: FORM CHI TIẾT ================= */}
       <div
         className={`
         w-[420px] bg-white flex flex-col shadow-2xl z-20
@@ -480,7 +480,6 @@ export default function ProductPage() {
         {formData ? (
           <>
             <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 relative">
-              {/* ================= FORM CHO LOẠI SẢN PHẨM (TAB 2) ================= */}
               {activeTab === 2 && (
                 <>
                   <div>
@@ -728,7 +727,7 @@ export default function ProductPage() {
                   </button>
                   {!isCreating && (
                     <button
-                      onClick={handleDisableProduct}
+                      onClick={() => setShowDisableConfirm(true)}
                       className="py-3.5 px-4 flex justify-center items-center gap-2 bg-white border-1 border-red-500 text-red-500 rounded-xl font-bold hover:bg-red-50 active:scale-95 transition-all"
                     >
                       <Ban size={18} /> Ngừng bán
@@ -749,7 +748,7 @@ export default function ProductPage() {
                   </button>
                   {!isCreating && (
                     <button
-                      onClick={handleEnableProduct}
+                      onClick={() => setShowEnableConfirm(true)}
                       className="py-3.5 px-4 flex justify-center items-center gap-2 bg-white border-2 border-blue-500 text-blue-500 rounded-xl font-bold hover:bg-blue-50 active:scale-95 transition-all"
                     >
                       <RefreshCcw size={18} /> Mở bán
@@ -766,6 +765,60 @@ export default function ProductPage() {
           </div>
         )}
       </div>
+      {showDisableConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white p-4 shadow-xl max-w-sm w-full mx-4 transform transition-all scale-100">
+            <h3 className="text-xl text-[#2e946d] font-bold mb-2">
+              Xác nhận ngừng bán sản phẩm
+            </h3>
+            <p className="text-gray-600 mb-6">
+              Bạn có chắc chắn muốn yêu cầu ngừng bán sản phẩm?
+            </p>
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={handleDisableProduct}
+                className="px-4 py-2 rounded-sm bg-[#bd3f3a] text-white hover:bg-[#ab3430] font-medium transition cursor-pointer"
+              >
+                Xác nhận
+              </button>
+              <button
+                onClick={() => setShowDisableConfirm(false)}
+                className="px-4 py-2 rounded-sm border border-gray-300 text-gray-700 hover:bg-gray-100 font-medium transition cursor-pointer"
+              >
+                Hủy thao tác
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showEnableConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white p-4 shadow-xl max-w-sm w-full mx-4 transform transition-all scale-100">
+            <h3 className="text-xl text-[#2e946d] font-bold mb-2">
+              Xác nhận mở bán sản phẩm
+            </h3>
+            <p className="text-gray-600 mb-6">
+              Bạn có chắc chắn muốn bắt đầu mở bán sản phẩm này?
+            </p>
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={handleEnableProduct}
+                className="px-4 py-2 rounded-sm bg-[#bd3f3a] text-white hover:bg-[#ab3430] font-medium transition cursor-pointer"
+              >
+                Xác nhận
+              </button>
+              <button
+                onClick={() => setShowEnableConfirm(false)}
+                className="px-4 py-2 rounded-sm border border-gray-300 text-gray-700 hover:bg-gray-100 font-medium transition cursor-pointer"
+              >
+                Hủy thao tác
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

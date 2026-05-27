@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   Plus,
   Trash2,
@@ -13,9 +13,15 @@ import {
   Truck,
   RotateCcw,
   TrendingUp,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
 } from "lucide-react";
 
-import { getDisabledProducts } from "../../services/productService";
+import {
+  getDisabledProducts,
+  getEnabledProducts,
+} from "../../services/productService";
 import {
   getSizes,
   getRecipe,
@@ -23,13 +29,38 @@ import {
   updateRecipe,
   deleteRecipe,
 } from "../../services/recipeService";
-import { getEnabledIngredients } from "../../services/ingredientService";
+import {
+  getEnabledIngredients,
+  getIngredients,
+} from "../../services/ingredientService";
+import { getSuppliers } from "../../services/supplierService";
 
 import { useToast } from "../../contexts/ToastContext";
 import { BASE_URL } from "../../utils/apiConfig";
 
 export default function RecipePage() {
   const { addToast } = useToast();
+
+  const [suppliers, setSuppliers] = useState([]);
+  const [materials, setMaterials] = useState([]);
+  const [totalPages, setTotalPages] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+  // --- Pagination & Filter State ---
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  const [filterCriteria, setFilterCriteria] = useState({
+    trangThai: 1,
+    giaNhoNhat: "",
+    giaLonNhat: "",
+    donVi: "all",
+    nhaCungCap: "all",
+  });
+
+  const [appliedFilter, setAppliedFilter] = useState({ ...filterCriteria });
 
   const [products, setProducts] = useState([]);
   const [sizes, setSizes] = useState([]);
@@ -50,20 +81,46 @@ export default function RecipePage() {
   });
 
   const fetchProducts = async () => {
-    const data = await getDisabledProducts();
-    setProducts(data);
-    if (data && data.length > 0 && !selectedProduct) {
-      setSelectedProduct(data[0]);
-    }
+    const enabled = await getEnabledProducts();
+    const disabled = await getDisabledProducts();
+    setProducts([...enabled, ...disabled]);
   };
+
+  const fetchSuppliers = async () => {
+    const data = await getSuppliers();
+    setSuppliers(data || []);
+  };
+
   const fetchSizes = async () => {
     const data = await getSizes();
     setSizes(data);
   };
-  const fetchEnabledIngredients = async () => {
-    const data = await getEnabledIngredients();
-    setAllIngredients(data);
-  };
+
+  const fetchIngredients = useCallback(async () => {
+    const params = {
+      page: currentPage,
+      size: itemsPerPage,
+      trangThai: 1,
+      donVi: appliedFilter.donVi === "all" ? null : appliedFilter.donVi,
+      maNcc:
+        appliedFilter.nhaCungCap === "all" ? null : appliedFilter.nhaCungCap,
+      giaMin: appliedFilter.giaNhoNhat || null,
+      giaMax: appliedFilter.giaLonNhat || null,
+    };
+    const response = await getIngredients(params);
+
+    if (response) {
+      if (response.content.length === 0 && currentPage > 1) {
+        setCurrentPage((prev) => prev - 1);
+        return;
+      }
+
+      setMaterials(response.content || []);
+      setTotalItems(response.totalElements || 0);
+      setTotalPages(response.totalPages || 0);
+    }
+  }, [currentPage, appliedFilter]);
+
   const fetchRecipe = async (maKichCo, maSanPham) => {
     const data = await getRecipe(maSanPham, maKichCo);
     setRecipe({
@@ -77,17 +134,35 @@ export default function RecipePage() {
   };
 
   useEffect(() => {
-    fetchProducts();
-    fetchSizes();
-    fetchEnabledIngredients();
+    fetchSuppliers();
   }, []);
 
-  const showNotification = (msg, type = "success") => {
-    setToast({ show: true, message: msg, type });
-    setTimeout(
-      () => setToast({ show: false, message: "", type: "success" }),
-      2500,
-    );
+  useEffect(() => {
+    fetchIngredients();
+  }, [fetchIngredients]);
+
+  useEffect(() => {
+    fetchProducts();
+    fetchSizes();
+  }, []);
+
+  const handleApplyFilter = () => {
+    setAppliedFilter(filterCriteria);
+    setCurrentPage(1);
+    setIsFilterOpen(false);
+  };
+
+  const handleResetFilter = () => {
+    const resetValue = {
+      trangThai: "all",
+      giaNhoNhat: "",
+      giaLonNhat: "",
+      donVi: "all",
+      nhaCungCap: "all",
+    };
+    setFilterCriteria(resetValue);
+    setAppliedFilter(resetValue);
+    setCurrentPage(1);
   };
 
   const handleSelectProduct = (product) => {
@@ -106,7 +181,6 @@ export default function RecipePage() {
 
   const addIngredientToRecipe = (ing) => {
     setRecipeItems?.((prev) => [...prev, { ...ing, soLuong: 1 }]);
-    showNotification(`Đã thêm ${ing.tenNguyenLieu}`);
   };
 
   const removeIngredient = (maNL) => {
@@ -123,7 +197,6 @@ export default function RecipePage() {
   };
 
   const handleSaveRecipe = async () => {
-    setIsEditing(false);
     const payload = {
       maSanPham: selectedProduct.maSanPham,
       maKichCo: selectedSize.maKichCo,
@@ -138,7 +211,6 @@ export default function RecipePage() {
       const response = await createRecipe(payload);
       if (!response.success) {
         addToast(response.message, "error");
-        // setRecipeItems(fixedRecipeItems);
         return;
       }
       fetchRecipe(selectedSize.maKichCo, selectedProduct.maSanPham);
@@ -147,12 +219,13 @@ export default function RecipePage() {
       const response = await updateRecipe(recipe.maCongThuc, payload);
       if (!response.success) {
         addToast(response.message, "error");
-        // setRecipeItems(fixedRecipeItems);
         return;
       }
       fetchRecipe(selectedSize.maKichCo, selectedProduct.maSanPham);
       addToast(response.message, "success");
     }
+    setIsEditing(false);
+    setUpsizePrice(0);
   };
 
   const handleDeleteRecipe = async () => {
@@ -165,10 +238,14 @@ export default function RecipePage() {
     }
   };
 
-  const availableIngredients = allIngredients.filter(
+  const availableIngredients = materials.filter(
     (ing) =>
       !recipeItems.some((item) => item.maNguyenLieu === ing.maNguyenLieu),
   );
+
+  const isIngredientSelected = (maNL) => {
+    return recipeItems.some((item) => item.maNguyenLieu === maNL);
+  };
 
   return (
     <div className="flex w-full h-[90vh] bg-[#f1f5f9] text-gray-800 font-sans relative overflow-hidden">
@@ -177,16 +254,8 @@ export default function RecipePage() {
           <h1 className="text-2xl font-black text-[#2e946d] flex items-center gap-3">
             <Coffee size={24} /> Quản Lý Công Thức
           </h1>
-          {/* <div className="mt-4 relative">
-            <Search className="absolute left-3 top-3 text-gray-400" size={18} />
-            <input
-              type="text"
-              placeholder="Tìm sản phẩm..."
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-[#2e946d] text-base"
-            />
-          </div> */}
         </div>
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        <div className="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3">
           {products.length === 0 ? (
             <div className="w-full text-center text-gray-500">
               Không có sản phẩm nào
@@ -290,19 +359,23 @@ export default function RecipePage() {
               </div>
             )}
 
-            {/* KHU VỰC CÔNG THỨC */}
             {selectedSize && (
               <div className="flex-1  bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col overflow-hidden">
-                {/* HEADER BẢNG CÔNG THỨC */}
                 <div
                   className={`
-                    px-6 py-5 border-b flex justify-between items-center bg-gray-50/50
+                    px-6 py-5 flex justify-between items-center bg-gray-50/50
                   `}
                 >
-                  <h3 className="font-bold text-lg text-gray-800">
-                    Công thức {recipe.maCongThuc} - Size{" "}
-                    {selectedSize.tenKichCo} | Chỉnh sửa lần cuối ngày:{" "}
-                    {recipe.ngayTao}
+                  <h3 className="font-bold text-lg text-gray-800 flex items-center">
+                    {recipe.maCongThuc ? (
+                      <div>
+                        Công thức {recipe.maCongThuc} - Size{" "}
+                        {selectedSize.tenKichCo} | Chỉnh sửa lần cuối ngày:{" "}
+                        {recipe.ngayTao}
+                      </div>
+                    ) : (
+                      <div>Chưa có công thức</div>
+                    )}
                     {isEditing && (
                       <span className="ml-3 text-sm text-blue-400 font-medium">
                         (Đang chỉnh sửa)
@@ -355,19 +428,15 @@ export default function RecipePage() {
                   <div
                     className={`${isEditing ? "w-1/2 border-r border-gray-200" : "w-full"} relative justify-between h-full flex flex-col p-2 overflow-y-auto transition-all`}
                   >
-                    <div className="flex-1 overflow-y-auto p-2">
+                    <div className="flex-1 overflow-y-auto no-scrollbar p-2 pt-0">
                       <table className="w-full text-left">
-                        <thead className="bg-gray-100 text-sm font-bold text-gray-600 uppercase sticky top-0 rounded-lg shadow-sm">
+                        <thead className="bg-gray-100 text-sm font-bold text-gray-600 uppercase sticky top-0 shadow-sm">
                           <tr>
-                            <th className="p-4 rounded-tl-lg w-50">
-                              Mã nguyên liệu
-                            </th>
+                            <th className="p-4 w-50">Mã nguyên liệu</th>
                             <th className="p-4">Tên nguyên Liệu</th>
                             <th className="p-4 text-center">Số lượng</th>
                             {isEditing && (
-                              <th className="p-4 text-center rounded-tr-lg w-50">
-                                Xóa
-                              </th>
+                              <th className="p-4 text-center   w-50">Xóa</th>
                             )}
                           </tr>
                         </thead>
@@ -489,57 +558,238 @@ export default function RecipePage() {
                   </div>
 
                   {isEditing && (
-                    <div className="w-1/2 bg-[#f8fafc] flex flex-col">
-                      <div className="p-5 border-b border-gray-200 bg-blue-50 flex justify-between items-center">
-                        <span className="text-base font-bold text-blue-800">
-                          Kho Nguyên Liệu Hệ Thống
-                        </span>
-                        <div className="relative w-64">
-                          <Search
-                            className="absolute left-3 top-2.5 text-gray-400"
-                            size={16}
-                          />
-                          <input
-                            type="text"
-                            placeholder="Tìm nguyên liệu"
-                            className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-blue-200 focus:border-blue-500 outline-none"
-                          />
+                    <div className="relative w-1/2 bg-[#f8fafc] flex flex-col justify-between">
+                      <div>
+                        <div className="p-5 border-b border-gray-200 bg-blue-50 flex justify-between items-center">
+                          <span className="text-base font-bold text-blue-800">
+                            Kho Nguyên Liệu Hệ Thống
+                          </span>
+                          <button
+                            onClick={() => setIsFilterOpen(!isFilterOpen)}
+                            className="flex items-center gap-2 bg-white border-1 border-gray-200 text-gray-600 px-3 py-2 rounded-lg font-semibold hover:border-blue-500 hover:text-blue-600  transition-all text-sm"
+                          >
+                            <Filter size={20} /> Bộ lọc
+                          </button>
+                        </div>
+                        <div className="p-5 overflow-y-auto grid grid-cols-1 xl:grid-cols-2 gap-2 flex justify-between">
+                          {materials.map((ing) => {
+                            const isSelected = isIngredientSelected(
+                              ing.maNguyenLieu,
+                            );
+
+                            return (
+                              <div
+                                key={ing.maNguyenLieu}
+                                className={`
+                                p-4 rounded-xl border transition-all flex justify-between items-center
+                                ${
+                                  isSelected
+                                    ? "bg-gray-100 border-gray-200"
+                                    : "bg-white border-gray-200 hover:border-blue-400 hover:shadow-md"
+                                }
+                              `}
+                              >
+                                <div>
+                                  <div className="text-base font-bold text-gray-800 flex items-center gap-2">
+                                    {ing.tenNguyenLieu}
+                                    {isSelected && (
+                                      <span className="text-xs text-green-600 font-semibold">
+                                        ✓ Đã chọn
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="text-sm font-medium text-gray-500 mt-1 flex flex-col gap-1">
+                                    <span>
+                                      {ing.maNguyenLieu} • {ing.giaBan}đ /{" "}
+                                      {ing.donVi}
+                                    </span>
+                                    <span className="flex items-center gap-1 text-xs">
+                                      <Truck size={14} /> {ing.maNcc} -{" "}
+                                      {ing.tenNcc}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                {isSelected ? (
+                                  <button
+                                    onClick={() =>
+                                      removeIngredient(ing.maNguyenLieu)
+                                    }
+                                    className="w-10 h-10 flex items-center justify-center bg-red-50 text-red-500 rounded-lg hover:bg-red-400 hover:text-white transition-colors shadow-sm"
+                                  >
+                                    <Trash2 size={18} />
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => addIngredientToRecipe(ing)}
+                                    className="w-10 h-10 flex items-center justify-center bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white transition-colors shadow-sm"
+                                  >
+                                    <Plus size={20} />
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                          {materials?.length === 0 && (
+                            <div className="col-span-full text-center py-12 text-gray-400 text-base">
+                              Không còn nguyên liệu nào để thêm.
+                            </div>
+                          )}
                         </div>
                       </div>
-                      <div className="p-5 overflow-y-auto grid grid-cols-1 xl:grid-cols-2 gap-4">
-                        {availableIngredients.map((ing) => (
-                          <div
-                            key={ing.maNguyenLieu}
-                            className="bg-white p-4 rounded-xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all group flex justify-between items-center"
+
+                      <div className="p-4 border-t col-span-2 border-gray-100 bg-gray-50/50 flex justify-between items-center w-full shrink-0">
+                        <span className="text-sm text-gray-500 font-medium">
+                          Hiển thị{" "}
+                          <span className="text-gray-800">
+                            {materials?.length}
+                          </span>{" "}
+                          / <span className="text-gray-800">{totalItems}</span>{" "}
+                          nguyên liệu
+                        </span>
+                        <div className="flex gap-2">
+                          <button
+                            disabled={currentPage === 1}
+                            onClick={() => setCurrentPage((prev) => prev - 1)}
+                            className="p-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                           >
+                            <ChevronLeft size={20} />
+                          </button>
+
+                          <div className="flex items-center px-4 text-sm font-bold text-gray-600 bg-white border border-gray-200 rounded-lg">
+                            Trang {currentPage} / {totalPages || 1}
+                          </div>
+
+                          <button
+                            disabled={currentPage >= totalPages}
+                            onClick={() => setCurrentPage((prev) => prev + 1)}
+                            className="p-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                          >
+                            <ChevronRight size={20} />
+                          </button>
+                        </div>
+                      </div>
+                      {isFilterOpen && (
+                        <div className="absolute top-22 right-2 w-100 bg-white border border-gray-200 shadow-2xl rounded-xl z-30 p-5 animate-in fade-in slide-in-from-top-2">
+                          <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                            <Filter size={16} /> Lọc danh sách
+                          </h3>
+                          <div className="space-y-4">
+                            <div className="flex-1">
+                              <label className="text-xs font-bold text-gray-400 uppercase">
+                                Đơn vị
+                              </label>
+                              <input
+                                type="text"
+                                value={
+                                  filterCriteria.donVi === "all"
+                                    ? ""
+                                    : filterCriteria.donVi
+                                }
+                                onChange={(e) =>
+                                  setFilterCriteria({
+                                    ...filterCriteria,
+                                    donVi: e.target.value || "all",
+                                  })
+                                }
+                                className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg outline-none focus:border-blue-500"
+                                placeholder="Tất cả"
+                              />
+                            </div>
                             <div>
-                              <div className="text-base font-bold text-gray-800">
-                                {ing.tenNguyenLieu}
+                              <label className="text-xs font-bold text-gray-400 uppercase">
+                                Nhà cung cấp
+                              </label>
+                              <select
+                                value={filterCriteria.nhaCungCap}
+                                onChange={(e) =>
+                                  setFilterCriteria({
+                                    ...filterCriteria,
+                                    nhaCungCap: e.target.value,
+                                  })
+                                }
+                                className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg focus:border-blue-500 outline-none"
+                              >
+                                <option value="all">Tất cả</option>
+                                {suppliers.map((s) => (
+                                  <option key={s.maNcc} value={s.maNcc}>
+                                    {s.maNcc} - {s.tenNcc}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="flex gap-2">
+                              <div className="flex-1">
+                                <label className="text-xs font-bold text-gray-400 uppercase">
+                                  Giá từ (đ)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={
+                                    filterCriteria.giaNhoNhat
+                                      ? Number(
+                                          filterCriteria.giaNhoNhat,
+                                        ).toLocaleString("vi-VN")
+                                      : ""
+                                  }
+                                  onChange={(e) =>
+                                    setFilterCriteria({
+                                      ...filterCriteria,
+                                      giaNhoNhat: e.target.value.replace(
+                                        /\D/g,
+                                        "",
+                                      ),
+                                    })
+                                  }
+                                  className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg outline-none focus:border-blue-500"
+                                  placeholder="0 đ"
+                                />
                               </div>
-                              <div className="text-sm font-medium text-gray-500 mt-1 flex flex-col gap-1">
-                                <span>
-                                  {ing.maNguyenLieu} • {ing.giaBan}đ /{" "}
-                                  {ing.donVi}
-                                </span>
-                                <span className="flex items-center gap-1 text-xs">
-                                  <Truck size={14} /> {ing.maNcc} - {ing.tenNcc}
-                                </span>
+                              <div className="flex-1">
+                                <label className="text-xs font-bold text-gray-400 uppercase">
+                                  Đến giá (đ)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={
+                                    filterCriteria.giaLonNhat
+                                      ? Number(
+                                          filterCriteria.giaLonNhat,
+                                        ).toLocaleString("vi-VN")
+                                      : ""
+                                  }
+                                  onChange={(e) =>
+                                    setFilterCriteria({
+                                      ...filterCriteria,
+                                      giaLonNhat: e.target.value.replace(
+                                        /\D/g,
+                                        "",
+                                      ),
+                                    })
+                                  }
+                                  className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg outline-none focus:border-blue-500"
+                                  placeholder="Vô hạn"
+                                />
                               </div>
                             </div>
-                            <button
-                              onClick={() => addIngredientToRecipe(ing)}
-                              className="w-10 h-10 flex items-center justify-center bg-blue-50 text-blue-600 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-colors shadow-sm"
-                            >
-                              <Plus size={20} />
-                            </button>
+                            <div className="flex gap-2 pt-2">
+                              <button
+                                onClick={handleApplyFilter}
+                                className="flex-1 py-2 text-sm font-semibold bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"
+                              >
+                                Áp dụng
+                              </button>
+                              <button
+                                onClick={handleResetFilter}
+                                className="flex-1 py-2 text-sm font-semibold border-2 border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50 transition"
+                              >
+                                Xóa lọc
+                              </button>
+                            </div>
                           </div>
-                        ))}
-                        {availableIngredients.length === 0 && (
-                          <div className="col-span-full text-center py-12 text-gray-400 text-base">
-                            Không còn nguyên liệu nào để thêm.
-                          </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

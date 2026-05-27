@@ -116,25 +116,25 @@ export default function ManagerHomePage() {
   };
 
   const handleActivateEmployee = async () => {
-    const res = await activateEmployee(selectedEmp.maNhanVien);
-    if (!res) {
-      addToast("Đã có lỗi xảy ra!", "error");
+    const response = await activateEmployee(selectedEmp.maNhanVien);
+    if (!response.success) {
+      addToast(response.message, "error");
       return;
     }
     fetchEmployee();
     setSelectedEmp(null);
-    addToast("Nhân viên sẽ được đi làm lại!", "success");
+    addToast(response.message, "success");
   };
 
   const handleDeactivateEmployee = async () => {
-    const res = await deactivateEmployee(selectedEmp.maNhanVien);
-    if (!res) {
-      addToast("Đã có lỗi xảy ra!", "error");
+    const response = await deactivateEmployee(selectedEmp.maNhanVien);
+    if (!response.success) {
+      addToast(response.message, "error");
       return;
     }
     fetchEmployee();
     setSelectedEmp(null);
-    addToast("Nhân viên đã bị đuổi việc :(", "success");
+    addToast(response.message, "success");
   };
 
   return (
@@ -178,47 +178,55 @@ export default function ManagerHomePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {employees?.map((emp) => {
-                  const isSelected =
-                    !isCreating && selectedEmp?.maNhanVien === emp.maNhanVien;
-                  return (
-                    <tr
-                      key={emp.maNhanVien}
-                      onClick={() => handleSelectEmp(emp)}
-                      className={`cursor-pointer transition-colors ${isSelected ? "bg-[#2e946d]/10" : "hover:bg-gray-50"}`}
-                    >
-                      <td className="px-6 py-4">
-                        <span
-                          className={`text-sm font-semibold ${isSelected ? "text-[#2e946d]" : "text-gray-500"}`}
-                        >
-                          {emp.maNhanVien}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm font-bold text-gray-800">
+                {employees?.length === 0 ? (
+                  <tr>
+                    <td colSpan="4" className="text-center py-8 text-gray-400">
+                      Chưa có tài khoản nhân viên nào
+                    </td>
+                  </tr>
+                ) : (
+                  employees?.map((emp) => {
+                    const isSelected =
+                      !isCreating && selectedEmp?.maNhanVien === emp.maNhanVien;
+                    return (
+                      <tr
+                        key={emp.maNhanVien}
+                        onClick={() => handleSelectEmp(emp)}
+                        className={`cursor-pointer transition-colors ${isSelected ? "bg-[#2e946d]/10" : "hover:bg-gray-50"}`}
+                      >
+                        <td className="px-6 py-4">
                           <span
-                            className={`text-sm font-semibold ${isSelected ? "text-[#2e946d]" : ""}`}
+                            className={`text-sm font-semibold ${isSelected ? "text-[#2e946d]" : "text-gray-500"}`}
                           >
-                            {emp.tenNhanVien}
+                            {emp.maNhanVien}
                           </span>
-                        </div>
-                        <div className="text-xs text-gray-400 mt-0.5">
-                          Vào làm: {emp.ngayLamViec}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-600">
-                        {emp.taiKhoan}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <div
-                          className={`inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold ${emp.trangThai === 1 ? "bg-green-100 text-green-700" : "bg-red-50 text-red-500"}`}
-                        >
-                          {emp.trangThai === 1 ? "Đang làm" : "Đã nghỉ"}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm font-bold text-gray-800">
+                            <span
+                              className={`text-sm font-semibold ${isSelected ? "text-[#2e946d]" : ""}`}
+                            >
+                              {emp.tenNhanVien}
+                            </span>
+                          </div>
+                          <div className="text-xs text-gray-400 mt-0.5">
+                            Vào làm: {emp.ngayLamViec}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-sm font-medium text-gray-600">
+                          {emp.taiKhoan}
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <div
+                            className={`inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold ${emp.trangThai === 1 ? "bg-green-100 text-green-700" : "bg-red-50 text-red-500"}`}
+                          >
+                            {emp.trangThai === 1 ? "Đang làm" : "Đã nghỉ"}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>

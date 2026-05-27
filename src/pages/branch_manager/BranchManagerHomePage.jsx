@@ -243,7 +243,7 @@ export default function BranchManagerHomePage() {
             </button>
           </header>
 
-          <main className="flex-1 overflow-y-auto p-6">
+          <main className="flex-1 overflow-y-auto no-scrollbar p-6">
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
               <table className="w-full text-left border-collapse">
                 <thead className="bg-gray-50/80 sticky top-0 backdrop-blur-sm border-b border-gray-200">

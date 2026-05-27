@@ -1,9 +1,9 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import ManagerLayout from "../layouts/ManagerLayout";
-import ManagerHomePage from "../pages/managerPage.jsx/ManagerHomePage";
-import BranchMenuPage from "../pages/managerPage.jsx/BranchMenuPage";
-import BranchReportPage from "../pages/managerPage.jsx/BranchReportPage";
+import ManagerHomePage from "../pages/manager_pages/ManagerHomePage";
+import BranchMenuPage from "../pages/manager_pages/BranchMenuPage";
+import BranchReportPage from "../pages/manager_pages/BranchReportPage";
 
 export default function AuthRoutes() {
   return (

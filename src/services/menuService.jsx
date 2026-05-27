@@ -1,19 +1,19 @@
 import { BASE_URL } from "../utils/apiConfig";
+import { request } from "../utils/apiResponse";
 
 export const viewMenu = async () => {
   const token = localStorage.getItem("token");
-  const res = await fetch(`${BASE_URL}/api/menu/view`, {
+  const res = await request(`${BASE_URL}/api/menu/view`, {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
   });
-  if (!res.ok) {
+  if (!res.success || !res.data) {
     return [];
   }
-  const data = await res.json();
-  return data.map((p) => ({
+  return res.data.map((p) => ({
     maCtMenu: p.maCtMenu,
     maSanPham: p.maSanPham,
     tenSanPham: p.tenSanPham,
@@ -33,7 +33,7 @@ export const viewMenu = async () => {
 
 export const addProductToMenu = async (payload) => {
   const token = localStorage.getItem("token");
-  const res = await fetch(`${BASE_URL}/api/menu/add`, {
+  return request(`${BASE_URL}/api/menu/add`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -41,15 +41,11 @@ export const addProductToMenu = async (payload) => {
     },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    return false;
-  }
-  return true;
 };
 
 export const removeProductFromMenu = async (payload) => {
   const token = localStorage.getItem("token");
-  const res = await fetch(`${BASE_URL}/api/menu/delete`, {
+  return request(`${BASE_URL}/api/menu/delete`, {
     method: "DELETE",
     headers: {
       "Content-Type": "application/json",
@@ -57,8 +53,4 @@ export const removeProductFromMenu = async (payload) => {
     },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    return false;
-  }
-  return true;
 };

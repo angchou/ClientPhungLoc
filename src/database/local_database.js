@@ -11,7 +11,7 @@ const initDb = () => {
       uuid TEXT PRIMARY KEY, -- UUID
       maChiNhanh TEXT,
       triGia REAL,
-      ngayTao DATETIME DEFAULT CURRENT_TIMESTAMP,
+      ngayTao DATETIME DEFAULT (datetime('now', 'localtime')),
       phuongThuc TEXT,
       sync_status TEXT DEFAULT 'pending' -- pending, synching, succeed, failed
     );

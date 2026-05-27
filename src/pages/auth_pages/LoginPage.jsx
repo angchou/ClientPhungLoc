@@ -20,18 +20,19 @@ export default function LoginPage() {
       taiKhoan: form.taiKhoan,
       matKhau: form.matKhau,
     };
-    const res = await loginService(payload);
-    if (res === "") {
-      addToast("Đăng nhập thất bại!", "error");
+    const response = await loginService(payload);
+    if (!response.success) {
+      addToast(response.message, "error");
       return;
     }
-    if (res === "region_manager") {
+    const role = localStorage.getItem("role");
+    if (role === "region_manager") {
       navigate("/branch_manager/home");
-    } else if (res === "manager") {
+    } else if (role === "manager") {
       navigate("/manager/home");
-    } else if (res === "cashier") {
+    } else if (role === "cashier") {
       navigate("/cashier/home");
-    } else if (res === "warehouse") {
+    } else if (role === "warehouse") {
       navigate("/warehouse/home");
     }
     addToast("Đăng nhập thành công!", "success");

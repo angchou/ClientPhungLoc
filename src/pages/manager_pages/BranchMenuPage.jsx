@@ -25,7 +25,6 @@ export default function BranchMenuPage() {
 
   const [inMenuProducts, setInMenuProducts] = useState([]);
   const [allProducts, setAllProducts] = useState([]);
-  // const [notInMenuProducts, setNotInMenuProducts] = useState([]);
   const [sizes, setSizes] = useState([]);
   const [recipeData, setRecipeData] = useState([]);
   const [currentList, setCurrentList] = useState([]);
@@ -37,8 +36,9 @@ export default function BranchMenuPage() {
   });
   const [activeTab, setActiveTab] = useState("IN_MENU"); // 'IN_MENU' hoặc 'NOT_IN_MENU'
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [selectedSize, setSelectedSize] = useState(null); // State mới lưu size đang chọn
+  const [selectedSize, setSelectedSize] = useState(null);
   const [isLoadingRecipe, setIsLoadingRecipe] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   // --- FETCHING APIs ---
   const fetchMenu = async () => {
@@ -110,10 +110,10 @@ export default function BranchMenuPage() {
     if (!selectedProduct) return;
 
     const payload = { maSanPham: selectedProduct.maSanPham };
-    const res = await addProductToMenu(payload);
+    const response = await addProductToMenu(payload);
 
-    if (!res) {
-      addToast("Đã có lỗi xảy ra!", "error");
+    if (!response.success) {
+      addToast(response.message, "error");
       return;
     }
 
@@ -124,17 +124,17 @@ export default function BranchMenuPage() {
     setSelectedSize(null);
     setRecipeData(null);
 
-    addToast("Đã thêm sản phẩm vào menu chi nhánh!", "success");
+    addToast(response.message, "success");
   };
 
   const handleRemoveFromMenu = async () => {
     if (!selectedProduct) return;
 
     const payload = { maCtMenu: selectedProduct.maCtMenu };
-    const res = await removeProductFromMenu(payload);
+    const response = await removeProductFromMenu(payload);
 
-    if (!res) {
-      addToast("Đã có lỗi xảy ra!", "error");
+    if (!response.success) {
+      addToast(response.message, "error");
       return;
     }
 
@@ -144,8 +144,13 @@ export default function BranchMenuPage() {
     setSelectedProduct(null);
     setSelectedSize(null);
     setRecipeData(null);
+    setShowConfirm(false);
 
-    addToast("Đã xóa sản phẩm khỏi menu chi nhánh!", "success");
+    addToast(response.message, "success");
+  };
+
+  const handleConfirmDelete = () => {
+    handleRemoveFromMenu();
   };
 
   return (
@@ -170,8 +175,8 @@ export default function BranchMenuPage() {
                   : "border-transparent text-gray-500 hover:text-gray-700"
               }`}
             >
-              <CheckCircle size={18} /> Đang có trong Menu (
-              {inMenuProducts?.length})
+              <CheckCircle size={18} /> Menu chi nhánh ({inMenuProducts?.length}
+              )
             </button>
             <button
               onClick={() => handleTabChange("NOT_IN_MENU")}
@@ -216,7 +221,7 @@ export default function BranchMenuPage() {
               <tbody className="divide-y divide-gray-100">
                 {currentList?.length === 0 ? (
                   <tr>
-                    <td colSpan="5" className="text-center py-8 text-gray-400">
+                    <td colSpan="6" className="text-center py-8 text-gray-400">
                       Danh sách trống
                     </td>
                   </tr>
@@ -396,7 +401,7 @@ export default function BranchMenuPage() {
                             Giá upsize:
                           </span>
                           <p className="text-[#2e946d] font-semibold">
-                            {recipe.giaUpsize} VNĐ
+                            {recipe.giaUpsize.toLocaleString("vi-VN")} VNĐ
                           </p>
                         </div>
                       </div>
@@ -431,7 +436,7 @@ export default function BranchMenuPage() {
           <div className="p-5 border-t border-gray-200 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] shrink-0">
             {activeTab === "IN_MENU" ? (
               <button
-                onClick={handleRemoveFromMenu}
+                onClick={() => setShowConfirm(true)}
                 className="w-full py-3.5 flex justify-center items-center gap-2 bg-white border-1 border-red-500 text-red-500 rounded-xl font-semibold hover:bg-red-50 transition-colors"
               >
                 <Trash2 size={20} /> Xóa khỏi Menu chi nhánh
@@ -447,6 +452,33 @@ export default function BranchMenuPage() {
           </div>
         )}
       </div>
+      {showConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white p-4 shadow-xl max-w-sm w-full mx-4 transform transition-all scale-100">
+            <h3 className="text-xl text-[#2e946d] font-bold mb-2">
+              Xác nhận xóa sản phẩm khỏi menu chi nhánh
+            </h3>
+            <p className="text-gray-600 mb-6">
+              Bạn có chắc chắn muốn xóa sản phẩm này khỏi menu của chi nhánh?
+            </p>
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 rounded-sm bg-[#bd3f3a] text-white hover:bg-[#ab3430] font-medium transition cursor-pointer"
+              >
+                Xác nhận xóa
+              </button>
+              <button
+                onClick={() => setShowConfirm(false)}
+                className="px-4 py-2 rounded-sm border border-gray-300 text-gray-700 hover:bg-gray-100 font-medium transition cursor-pointer"
+              >
+                Hủy thao tác
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

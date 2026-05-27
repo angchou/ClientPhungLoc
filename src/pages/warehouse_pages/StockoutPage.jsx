@@ -1,5 +1,13 @@
-import React, { useEffect, useState } from "react";
-import { Trash2, X, MapPin, ChevronDown } from "lucide-react";
+import React, { useEffect, useState, useCallback } from "react";
+import {
+  Trash2,
+  X,
+  MapPin,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+} from "lucide-react";
 
 import { useToast } from "../../contexts/ToastContext";
 
@@ -8,6 +16,7 @@ import {
   createStockOutReceipt,
 } from "../../services/warehouseService";
 import { getBranches } from "../../services/branchService";
+import { getSuppliers } from "../../services/supplierService";
 
 export default function StockoutPage() {
   const { addToast } = useToast();
@@ -17,22 +26,98 @@ export default function StockoutPage() {
 
   // State
   const [transferItems, setTransferItems] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
   const [selectedBranch, setSelectedBranch] = useState("");
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
 
-  const fetchData = async () => {
-    const data = await getWarehouseDetail();
-    setKhoData(data);
+  // --- Pagination & Filter State ---
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [totalPages, setTotalPages] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  const [filterCriteria, setFilterCriteria] = useState({
+    trangThai: "all",
+    giaNhoNhat: "",
+    giaLonNhat: "",
+    donVi: "all",
+    nhaCungCap: "all",
+  });
+
+  const [appliedFilter, setAppliedFilter] = useState({ ...filterCriteria });
+
+  const fetchSuppliers = async () => {
+    const data = await getSuppliers();
+    setSuppliers(data || []);
   };
+
+  const fetchData = useCallback(async () => {
+    const params = {
+      page: currentPage,
+      size: itemsPerPage,
+      trangThai:
+        appliedFilter.trangThai === "all" ? null : appliedFilter.trangThai,
+      donVi: appliedFilter.donVi === "all" ? null : appliedFilter.donVi,
+      maNcc:
+        appliedFilter.nhaCungCap === "all" ? null : appliedFilter.nhaCungCap,
+      giaMin: appliedFilter.giaNhoNhat || null,
+      giaMax: appliedFilter.giaLonNhat || null,
+    };
+
+    const response = await getWarehouseDetail(params);
+    if (response) {
+      setKhoData(response.content || []);
+      setTotalItems(response.totalElements || 0);
+      setTotalPages(response.totalPages || 0);
+    }
+  }, [currentPage, appliedFilter]);
+
+  useEffect(() => {
+    fetchSuppliers();
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
   const fetchBranch = async () => {
     const data = await getBranches();
-    setDanhSachChiNhanh(data);
+    const storedMaNcc = localStorage.getItem("maChiNhanh");
+
+    if (data && storedMaNcc) {
+      const filteredData = data.filter(
+        (item) => String(item.maChiNhanh) !== String(storedMaNcc),
+      );
+      setDanhSachChiNhanh(filteredData);
+    } else {
+      setDanhSachChiNhanh(data || []);
+    }
   };
 
   useEffect(() => {
     fetchData();
     fetchBranch();
   }, []);
+
+  const handleApplyFilter = () => {
+    setAppliedFilter(filterCriteria);
+    setCurrentPage(1);
+    setIsFilterOpen(false);
+  };
+
+  const handleResetFilter = () => {
+    const resetValue = {
+      trangThai: "all",
+      giaNhoNhat: "",
+      giaLonNhat: "",
+      donVi: "all",
+      nhaCungCap: "all",
+    };
+    setFilterCriteria(resetValue);
+    setAppliedFilter(resetValue);
+    setCurrentPage(1);
+  };
 
   const handleAddItem = (item) => {
     setTransferItems((prev) => {
@@ -45,16 +130,16 @@ export default function StockoutPage() {
       }
       if (item.soLuong === 0) return prev;
 
-      return [...prev, { ...item, quantity: 1 }];
+      return [{ ...item, quantity: 1 }, ...prev];
     });
   };
 
   // Sửa số lượng bằng tay
   const handleQuantityChange = (maTonKho, value, maxAllowed) => {
-    let newQuantity = parseInt(value, 10);
+    let newQuantity = parseFloat(value);
     if (isNaN(newQuantity)) newQuantity = "";
     else {
-      newQuantity = Math.max(1, Math.min(newQuantity, maxAllowed));
+      newQuantity = Math.max(0.1, Math.min(newQuantity, maxAllowed));
     }
 
     setTransferItems((prev) =>
@@ -96,14 +181,14 @@ export default function StockoutPage() {
       maNguyenLieu: i.maNguyenLieu,
       soLuong: i.quantity,
     }));
-    const res = await createStockOutReceipt(selectedBranch, payload);
-    if (!res) {
-      addToast("Tạo phiếu điều chuyển không thành công!", "error");
+    const response = await createStockOutReceipt(selectedBranch, payload);
+    if (!response.success) {
+      addToast(response.message, "error");
       return;
     }
     fetchData();
     setTransferItems([]);
-    addToast("Tạo phiếu điều chuyển thành công!", "success");
+    addToast(response.message, "success");
   };
 
   return (
@@ -112,33 +197,184 @@ export default function StockoutPage() {
       <div className="flex-1 flex flex-col">
         <header className="bg-white shadow-sm px-6 py-4 flex justify-between items-center z-10">
           <div>
-            <h1 className="text-2xl font-bold text-[#2e946d]">
+            <h1 className="text-2xl font-black text-[#2e946d]">
               Điều Chuyển Kho
             </h1>
             <p className="text-sm text-gray-500 mt-1">
               Chọn nguyên liệu và số lượng để xuất chuyển đi chi nhánh khác
             </p>
           </div>
+          <div className="flex gap-3">
+            <button
+              onClick={() => setIsFilterOpen(!isFilterOpen)}
+              className={`
+                flex items-center gap-2 border-2 px-4 py-2.5 rounded-lg font-semibold hover:border-[#2e946d] hover:text-[#2e946d] transition-all
+                ${isFilterOpen ? "border-[#2e946d] text-[#2e946d]" : "border-gray-200 bg-white text-gray-600"}
+              `}
+            >
+              <Filter size={20} /> Bộ lọc
+            </button>
+          </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-6">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <main className="flex-1 overflow-y-auto p-6 relative">
+          {/* FILTER DROPDOWN */}
+          {isFilterOpen && (
+            <div className="absolute top-4 right-4 w-120 bg-white border border-gray-200 shadow-2xl rounded-xl z-30 p-5 animate-in fade-in slide-in-from-top-2">
+              <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <Filter size={16} /> Lọc danh sách
+              </h3>
+              <div className="space-y-4">
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <label className="text-xs font-bold text-gray-400 uppercase">
+                      Trạng thái
+                    </label>
+                    <select
+                      value={filterCriteria.trangThai}
+                      onChange={(e) =>
+                        setFilterCriteria({
+                          ...filterCriteria,
+                          trangThai: e.target.value,
+                        })
+                      }
+                      className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg focus:border-[#2e946d] outline-none"
+                    >
+                      <option value="all">Tất cả</option>
+                      <option value="1">Đang sử dụng</option>
+                      <option value="0">Ngừng sử dụng</option>
+                    </select>
+                  </div>
+                  <div className="flex-1">
+                    <label className="text-xs font-bold text-gray-400 uppercase">
+                      Đơn vị
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        filterCriteria.donVi === "all"
+                          ? ""
+                          : filterCriteria.donVi
+                      }
+                      onChange={(e) =>
+                        setFilterCriteria({
+                          ...filterCriteria,
+                          donVi: e.target.value || "all",
+                        })
+                      }
+                      className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg outline-none focus:border-[#2e946d]"
+                      placeholder="Tất cả"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-gray-400 uppercase">
+                    Nhà cung cấp
+                  </label>
+                  <select
+                    value={filterCriteria.nhaCungCap}
+                    onChange={(e) =>
+                      setFilterCriteria({
+                        ...filterCriteria,
+                        nhaCungCap: e.target.value,
+                      })
+                    }
+                    className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg focus:border-[#2e946d] outline-none"
+                  >
+                    <option value="all">Tất cả</option>
+                    {suppliers.map((s) => (
+                      <option key={s.maNcc} value={s.maNcc}>
+                        {s.maNcc} - {s.tenNcc}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <label className="text-xs font-bold text-gray-400 uppercase">
+                      Giá từ (đ)
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        filterCriteria.giaNhoNhat
+                          ? Number(filterCriteria.giaNhoNhat).toLocaleString(
+                              "vi-VN",
+                            )
+                          : ""
+                      }
+                      onChange={(e) =>
+                        setFilterCriteria({
+                          ...filterCriteria,
+                          giaNhoNhat: e.target.value.replace(/\D/g, ""),
+                        })
+                      }
+                      className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg outline-none focus:border-[#2e946d]"
+                      placeholder="0 đ"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label className="text-xs font-bold text-gray-400 uppercase">
+                      Đến giá (đ)
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        filterCriteria.giaLonNhat
+                          ? Number(filterCriteria.giaLonNhat).toLocaleString(
+                              "vi-VN",
+                            )
+                          : ""
+                      }
+                      onChange={(e) =>
+                        setFilterCriteria({
+                          ...filterCriteria,
+                          giaLonNhat: e.target.value.replace(/\D/g, ""),
+                        })
+                      }
+                      className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg outline-none focus:border-[#2e946d]"
+                      placeholder="Vô hạn"
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2 pt-2">
+                  <button
+                    onClick={handleApplyFilter}
+                    className="flex-1 py-2 text-sm font-semibold bg-[#2e946d] text-white rounded-lg hover:bg-[#257a59] transition"
+                  >
+                    Áp dụng
+                  </button>
+                  <button
+                    onClick={handleResetFilter}
+                    className="flex-1 py-2 text-sm font-semibold border-2 border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50 transition"
+                  >
+                    Xóa lọc
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white h-full justify-between flex flex-col rounded-xl shadow-sm border border-gray-200 overflow-hidden">
             <table className="w-full text-left border-collapse">
               <thead className="bg-gray-50/80 sticky top-0 z-10 backdrop-blur-sm border-b border-gray-200">
                 <tr>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-50">
-                    Mã Tồn kho
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase w-50">
+                    Mã chi tiết kho
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Tên Nguyên Liệu
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase w-50">
+                    Mã nguyên liệu
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">
-                    Tồn Kho Hiện Tại
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase">
+                    Tên nguyên liệu
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Giá bán theo đơn vị
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase">
+                    Đơn vị
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right w-50">
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase text-right">
+                    Giá / Đơn vị
+                  </th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase text-center w-40">
                     Trạng thái
                   </th>
                 </tr>
@@ -155,8 +391,8 @@ export default function StockoutPage() {
                       key={item.maTonKho}
                       onClick={() => handleAddItem(item)}
                       className={`cursor-pointer transition-colors ${
-                        isInTransfer ? "bg-[#2e946d]/5" : "hover:bg-gray-50"
-                      }`}
+                        isInTransfer ? "bg-[#2e946d]/10" : "hover:bg-gray-50"
+                      } ${item.soLuong === 0 ? "bg-red-50 hover:bg-red-50" : ""}`}
                     >
                       <td className="px-6 py-4">
                         <span
@@ -166,14 +402,22 @@ export default function StockoutPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="text-sm font-bold text-gray-800">
+                        <span
+                          className={`text-sm font-medium ${isInTransfer ? "text-[#2e946d]" : "text-gray-500"}`}
+                        >
+                          {item.maNguyenLieu}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div
+                          className={`text-sm font-bold transition
+                            ${isInTransfer ? "text-[#2e946d]" : "text-gray-800"}
+                          `}
+                        >
                           {item.tenNguyenLieu}
                         </div>
-                        <div className="text-xs text-gray-400 mt-0.5">
-                          Mã nguyên liệu: {item.maNguyenLieu}
-                        </div>
                       </td>
-                      <td className="px-6 py-4 text-center">
+                      <td className="px-6 py-4">
                         <div
                           className={`inline-flex items-center justify-center px-3 py-1 rounded-full text-sm font-bold ${
                             item.soLuong < 30
@@ -187,7 +431,7 @@ export default function StockoutPage() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-sm font-bold text-[#2e946d]">
+                      <td className="px-6 py-4 text-sm font-bold text-[#2e946d] text-right">
                         {item.giaBan.toLocaleString("vi-VN")} đ
                       </td>
                       <td className="px-6 py-4 text-sm font-semibold text-gray-700 text-right">
@@ -208,6 +452,34 @@ export default function StockoutPage() {
                 })}
               </tbody>
             </table>
+            <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex justify-between items-center shrink-0">
+              <span className="text-sm text-gray-500 font-medium">
+                Hiển thị <span className="text-gray-800">{khoData.length}</span>{" "}
+                / <span className="text-gray-800">{totalItems}</span> nguyên
+                liệu
+              </span>
+              <div className="flex gap-2">
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((prev) => prev - 1)}
+                  className="p-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                >
+                  <ChevronLeft size={20} />
+                </button>
+
+                <div className="flex items-center px-4 text-sm font-bold text-gray-600 bg-white border border-gray-200 rounded-lg">
+                  Trang {currentPage} / {totalPages || 1}
+                </div>
+
+                <button
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setCurrentPage((prev) => prev + 1)}
+                  className="p-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                >
+                  <ChevronRight size={20} />
+                </button>
+              </div>
+            </div>
           </div>
         </main>
       </div>
@@ -314,7 +586,7 @@ export default function StockoutPage() {
         </div>
 
         {/* Danh sách hàng hoá */}
-        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3 bg-gray-50/50">
+        <div className="flex-1 overflow-y-auto no-scrollbar p-4 flex flex-col gap-3 bg-gray-50/50">
           {transferItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center text-gray-400 h-full">
               <svg
@@ -374,7 +646,7 @@ export default function StockoutPage() {
                         )
                       }
                       onBlur={() => handleBlurQuantity(item.maTonKho)}
-                      className="w-30 text-center font-bold text-gray-800 border-2 border-gray-200 rounded-lg py-1.5 focus:border-[#2e946d] focus:outline-none transition-colors"
+                      className="w-20 text-center font-bold text-gray-800 border-2 border-gray-200 rounded-lg py-1 focus:border-[#2e946d] focus:outline-none transition-colors"
                       min="1"
                       max={item.soLuong}
                     />

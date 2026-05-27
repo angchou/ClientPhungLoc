@@ -1,59 +1,276 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useToast } from "../../contexts/ToastContext";
 
-import { Plus, MessageSquareWarning } from "lucide-react";
+import {
+  Plus,
+  MessageSquareWarning,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+} from "lucide-react";
 
 import { getWarehouseDetail } from "../../services/warehouseService";
+import { getSuppliers } from "../../services/supplierService";
 
 export default function WarehousePage() {
   const { addToast } = useToast();
 
   const [khoData, setKhoData] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
 
   const [selectedItem, setSelectedItem] = useState(null);
 
-  const fetchData = async () => {
-    const data = await getWarehouseDetail();
-    setKhoData(data);
+  // --- Pagination & Filter State ---
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [totalPages, setTotalPages] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  const [filterCriteria, setFilterCriteria] = useState({
+    trangThai: "all",
+    giaNhoNhat: "",
+    giaLonNhat: "",
+    donVi: "all",
+    nhaCungCap: "all",
+  });
+
+  const [appliedFilter, setAppliedFilter] = useState({ ...filterCriteria });
+
+  const fetchSuppliers = async () => {
+    const data = await getSuppliers();
+    setSuppliers(data || []);
   };
+
+  const fetchData = useCallback(async () => {
+    const params = {
+      page: currentPage,
+      size: itemsPerPage,
+      trangThai:
+        appliedFilter.trangThai === "all" ? null : appliedFilter.trangThai,
+      donVi: appliedFilter.donVi === "all" ? null : appliedFilter.donVi,
+      maNcc:
+        appliedFilter.nhaCungCap === "all" ? null : appliedFilter.nhaCungCap,
+      giaMin: appliedFilter.giaNhoNhat || null,
+      giaMax: appliedFilter.giaLonNhat || null,
+    };
+
+    const response = await getWarehouseDetail(params);
+    if (response) {
+      setKhoData(response.content || []);
+      setTotalItems(response.totalElements || 0);
+      setTotalPages(response.totalPages || 0);
+    }
+  }, [currentPage, appliedFilter]);
+
+  useEffect(() => {
+    fetchSuppliers();
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
+
+  const handleApplyFilter = () => {
+    setAppliedFilter(filterCriteria);
+    setCurrentPage(1);
+    setIsFilterOpen(false);
+  };
+
+  const handleResetFilter = () => {
+    const resetValue = {
+      trangThai: "all",
+      giaNhoNhat: "",
+      giaLonNhat: "",
+      donVi: "all",
+      nhaCungCap: "all",
+    };
+    setFilterCriteria(resetValue);
+    setAppliedFilter(resetValue);
+    setCurrentPage(1);
+  };
 
   return (
     <div className="flex w-full h-[90vh] bg-gray-50 font-sans text-gray-800">
       <div className="flex-1 flex flex-col">
         <header className="bg-white shadow-sm px-6 py-4 flex justify-between items-center z-10">
           <div>
-            <h1 className="text-2xl font-bold text-[#2e946d]">Chi tiết kho</h1>
+            <h1 className="text-2xl font-black text-[#2e946d]">Chi tiết kho</h1>
             <p className="text-sm text-gray-500 mt-1">
               Danh sách nguyên liệu định lượng
             </p>
           </div>
-          {/* <button className="bg-[#2e946d] flex gap-2 text-white px-5 py-2.5 rounded-lg font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all">
-            <Plus></Plus> Thêm mới
-          </button> */}
+          <div className="flex gap-3">
+            <button
+              onClick={() => setIsFilterOpen(!isFilterOpen)}
+              className={`
+                flex items-center gap-2 border-2 px-4 py-2.5 rounded-lg font-semibold hover:border-[#2e946d] hover:text-[#2e946d] transition-all
+                ${isFilterOpen ? "border-[#2e946d] text-[#2e946d]" : "border-gray-200 bg-white text-gray-600"}
+                `}
+            >
+              <Filter size={20} /> Bộ lọc
+            </button>
+          </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-6">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <main className="flex-1 overflow-y-auto p-6 relative">
+          {/* FILTER DROPDOWN */}
+          {isFilterOpen && (
+            <div className="absolute top-4 right-4 w-120 bg-white border border-gray-200 shadow-2xl rounded-xl z-30 p-5 animate-in fade-in slide-in-from-top-2">
+              <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <Filter size={16} /> Lọc danh sách
+              </h3>
+              <div className="space-y-4">
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <label className="text-xs font-bold text-gray-400 uppercase">
+                      Trạng thái
+                    </label>
+                    <select
+                      value={filterCriteria.trangThai}
+                      onChange={(e) =>
+                        setFilterCriteria({
+                          ...filterCriteria,
+                          trangThai: e.target.value,
+                        })
+                      }
+                      className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg focus:border-[#2e946d] outline-none"
+                    >
+                      <option value="all">Tất cả</option>
+                      <option value="1">Đang sử dụng</option>
+                      <option value="0">Ngừng sử dụng</option>
+                    </select>
+                  </div>
+                  <div className="flex-1">
+                    <label className="text-xs font-bold text-gray-400 uppercase">
+                      Đơn vị
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        filterCriteria.donVi === "all"
+                          ? ""
+                          : filterCriteria.donVi
+                      }
+                      onChange={(e) =>
+                        setFilterCriteria({
+                          ...filterCriteria,
+                          donVi: e.target.value || "all",
+                        })
+                      }
+                      className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg outline-none focus:border-[#2e946d]"
+                      placeholder="Tất cả"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-gray-400 uppercase">
+                    Nhà cung cấp
+                  </label>
+                  <select
+                    value={filterCriteria.nhaCungCap}
+                    onChange={(e) =>
+                      setFilterCriteria({
+                        ...filterCriteria,
+                        nhaCungCap: e.target.value,
+                      })
+                    }
+                    className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg focus:border-[#2e946d] outline-none"
+                  >
+                    <option value="all">Tất cả</option>
+                    {suppliers.map((s) => (
+                      <option key={s.maNcc} value={s.maNcc}>
+                        {s.maNcc} - {s.tenNcc}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <label className="text-xs font-bold text-gray-400 uppercase">
+                      Giá từ (đ)
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        filterCriteria.giaNhoNhat
+                          ? Number(filterCriteria.giaNhoNhat).toLocaleString(
+                              "vi-VN",
+                            )
+                          : ""
+                      }
+                      onChange={(e) =>
+                        setFilterCriteria({
+                          ...filterCriteria,
+                          giaNhoNhat: e.target.value.replace(/\D/g, ""),
+                        })
+                      }
+                      className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg outline-none focus:border-[#2e946d]"
+                      placeholder="0 đ"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label className="text-xs font-bold text-gray-400 uppercase">
+                      Đến giá (đ)
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        filterCriteria.giaLonNhat
+                          ? Number(filterCriteria.giaLonNhat).toLocaleString(
+                              "vi-VN",
+                            )
+                          : ""
+                      }
+                      onChange={(e) =>
+                        setFilterCriteria({
+                          ...filterCriteria,
+                          giaLonNhat: e.target.value.replace(/\D/g, ""),
+                        })
+                      }
+                      className="w-full mt-1 p-2 border-2 border-gray-100 rounded-lg outline-none focus:border-[#2e946d]"
+                      placeholder="Vô hạn"
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2 pt-2">
+                  <button
+                    onClick={handleApplyFilter}
+                    className="flex-1 py-2 text-sm font-semibold bg-[#2e946d] text-white rounded-lg hover:bg-[#257a59] transition"
+                  >
+                    Áp dụng
+                  </button>
+                  <button
+                    onClick={handleResetFilter}
+                    className="flex-1 py-2 text-sm font-semibold border-2 border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50 transition"
+                  >
+                    Xóa lọc
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white h-full justify-between flex flex-col rounded-xl shadow-sm border border-gray-200 overflow-hidden">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-gray-50/80 sticky top-0 z-10 backdrop-blur-sm border-b border-gray-200">
+              <thead className="bg-gray-50/80 sticky top-0 backdrop-blur-sm border-b border-gray-200 z-10">
                 <tr>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-50">
-                    Mã tồn kho
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase w-50">
+                    Mã chi tiết kho
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Tên Nguyên Liệu
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase w-50">
+                    Mã nguyên liệu
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">
-                    Số Lượng
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase">
+                    Tên nguyên liệu
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Đơn giá theo đơn vị
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase">
+                    Đơn vị
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right w-50">
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase text-right">
+                    Giá / Đơn vị
+                  </th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase text-center w-40">
                     Trạng thái
                   </th>
                 </tr>
@@ -78,6 +295,13 @@ export default function WarehousePage() {
                         </span>
                       </td>
                       <td className="px-6 py-4">
+                        <span
+                          className={`text-sm font-medium ${isSelected ? "text-[#2e946d]" : "text-gray-500"}`}
+                        >
+                          {item.maNguyenLieu}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
                         <div
                           className={`text-sm font-bold transition
                             ${isSelected ? "text-[#2e946d]" : "text-gray-800"}
@@ -85,11 +309,8 @@ export default function WarehousePage() {
                         >
                           {item.tenNguyenLieu}
                         </div>
-                        <div className="text-xs text-gray-400 mt-0.5">
-                          Mã nguyên liêu: {item.maNguyenLieu}
-                        </div>
                       </td>
-                      <td className="px-6 py-4 text-center">
+                      <td className="px-6 py-4">
                         <div
                           className={`inline-flex items-center justify-center px-3 py-1 rounded-full text-sm font-bold ${
                             item.soLuong < 30
@@ -103,7 +324,7 @@ export default function WarehousePage() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-sm font-bold text-[#2e946d]">
+                      <td className="px-6 py-4 text-sm font-bold text-[#2e946d] text-right">
                         {item.giaBan.toLocaleString("vi-VN")} đ
                       </td>
                       <td className="px-6 py-4 text-sm font-semibold text-gray-700 text-right">
@@ -124,6 +345,34 @@ export default function WarehousePage() {
                 })}
               </tbody>
             </table>
+            <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex justify-between items-center shrink-0">
+              <span className="text-sm text-gray-500 font-medium">
+                Hiển thị <span className="text-gray-800">{khoData.length}</span>{" "}
+                / <span className="text-gray-800">{totalItems}</span> nguyên
+                liệu
+              </span>
+              <div className="flex gap-2">
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((prev) => prev - 1)}
+                  className="p-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                >
+                  <ChevronLeft size={20} />
+                </button>
+
+                <div className="flex items-center px-4 text-sm font-bold text-gray-600 bg-white border border-gray-200 rounded-lg">
+                  Trang {currentPage} / {totalPages || 1}
+                </div>
+
+                <button
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setCurrentPage((prev) => prev + 1)}
+                  className="p-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                >
+                  <ChevronRight size={20} />
+                </button>
+              </div>
+            </div>
           </div>
         </main>
       </div>

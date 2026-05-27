@@ -1,27 +1,32 @@
 import { BASE_URL } from "../utils/apiConfig";
 import { request } from "../utils/apiResponse";
 
-export const getIngredients = async () => {
+export const getIngredients = async (params = {}) => {
   const token = localStorage.getItem("token");
-  const res = await request(`${BASE_URL}/api/ingredient/get`, {
+
+  const queryString = new URLSearchParams(
+    Object.entries(params).filter(([_, v]) => v != null),
+  ).toString();
+
+  const url = `${BASE_URL}/api/ingredient/get${queryString ? `?${queryString}` : ""}`;
+
+  const res = await request(url, {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
   });
+
   if (!res.success || !res.data) {
-    return [];
+    return { content: [], totalElements: 0, totalPages: 0 };
   }
-  return res.data.map((i) => ({
-    maNguyenLieu: i.maNguyenLieu,
-    tenNguyenLieu: i.tenNguyenLieu,
-    donVi: i.donVi,
-    giaBan: i.giaBan,
-    trangThai: i.trangThai,
-    maNcc: i.maNcc,
-    tenNcc: i.tenNcc,
-  }));
+  return {
+    ...res.data,
+    currentPage: res.data.currentPage,
+    totalElements: res.data.totalElements,
+    totalPages: res.data.totalPages,
+  };
 };
 
 export const getIngredientsOfSupplier = async (maNcc) => {

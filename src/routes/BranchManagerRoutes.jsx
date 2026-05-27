@@ -6,6 +6,7 @@ import SupllierPage from "../pages/branch_manager/SupplierPage";
 import IngredientPage from "../pages/branch_manager/IngredientPage";
 import ProductPage from "../pages/branch_manager/ProductPage";
 import RecipePage from "../pages/branch_manager/RecipePage";
+import BranchManagerReportPage from "../pages/branch_manager/BranchManagerReportPage";
 
 export default function AuthRoutes() {
   return (
@@ -16,6 +17,7 @@ export default function AuthRoutes() {
         <Route path="/ingredient" element={<IngredientPage />} />
         <Route path="/product" element={<ProductPage />} />
         <Route path="/recipe" element={<RecipePage />} />
+        <Route path="/report" element={<BranchManagerReportPage />} />
       </Route>
     </Routes>
   );

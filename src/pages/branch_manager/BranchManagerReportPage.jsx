@@ -305,12 +305,12 @@ export default function BranchManagerReportPage() {
       </div>
 
       <div className="flex flex-col lg:flex-row w-full gap-2">
-        <div className="w-full lg:w-7/12 xl:w-2/3 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden p-6">
+        <div className="w-full max-h-[65vh] lg:w-7/12 xl:w-2/3 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden p-6">
           <h3 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
             <Activity size={25} className="text-blue-600" />
             Biểu đồ Doanh thu / Ngày
           </h3>
-          <div style={{ width: "100%", height: 550 }}>
+          <div style={{ width: "100%", height: 450 }}>
             <ResponsiveContainer
               width="100%"
               height="100%"
@@ -376,13 +376,13 @@ export default function BranchManagerReportPage() {
         </div>
 
         {/* Bảng dữ liệu (Có Scroll & Sticky Header) */}
-        <div className="w-full lg:w-5/12 xl:w-1/3 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
+        <div className="w-full h-[65vh] no-scrollbar lg:w-5/12 xl:w-1/3 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col overflow-y-auto">
           <div className="p-6 border-b border-slate-100">
             <h3 className="text-lg font-bold text-slate-800">
               Chi tiết theo ngày
             </h3>
           </div>
-          <div className="overflow-y-auto no-scrollbar flex-1">
+          <div className="flex-1">
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 bg-slate-50 z-10 shadow-sm border-slate-200">
                 <tr>

@@ -353,9 +353,12 @@ export default function ManagerHomePage() {
                   >
                     {formData?.roleId
                       ? [
-                          { roleId: "R0001", roleName: "Nhân viên pha chế" },
                           {
-                            roleId: "R0002",
+                            roleId: "R0000000001",
+                            roleName: "Nhân viên pha chế",
+                          },
+                          {
+                            roleId: "R0000000002",
                             roleName: "Nhân viên quản lý kho",
                           },
                         ].find((r) => r.roleId === formData.roleId)?.roleName ||
@@ -373,8 +376,11 @@ export default function ManagerHomePage() {
               {isRoleDropdownOpen && (
                 <div className="absolute w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl z-30 max-h-48 overflow-y-auto">
                   {[
-                    { roleId: "R0001", roleName: "Nhân viên pha chế" },
-                    { roleId: "R0002", roleName: "Nhân viên quản lý kho" },
+                    { roleId: "R0000000001", roleName: "Nhân viên pha chế" },
+                    {
+                      roleId: "R0000000002",
+                      roleName: "Nhân viên quản lý kho",
+                    },
                   ].map((r) => (
                     <div
                       key={r.roleId}

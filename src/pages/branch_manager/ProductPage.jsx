@@ -130,13 +130,10 @@ export default function ProductPage() {
       return;
     }
 
-    // 1. Lưu file vào state để tí nữa gửi API (Multipart)
     setFile(selectedFile);
 
-    // 2. Tạo URL tạm để hiển thị preview (Xịn hơn Base64)
     const previewUrl = URL.createObjectURL(selectedFile);
 
-    // Dọn dẹp URL cũ nếu có để tránh rò rỉ bộ nhớ
     if (formData.hinhAnh && formData.hinhAnh.startsWith("blob:")) {
       URL.revokeObjectURL(formData.hinhAnh);
     }
@@ -144,7 +141,6 @@ export default function ProductPage() {
     setFormData((prev) => ({ ...prev, hinhAnh: previewUrl }));
   };
 
-  // --- HANDLERS CHO SẢN PHẨM (TAB 1 & 0) ---
   const handleSaveProduct = async () => {
     const payload = {
       tenSanPham: formData.tenSanPham,
@@ -152,48 +148,56 @@ export default function ProductPage() {
       maLoai: selectedCategory.maLoai,
       giaBan: Number(formData.giaBan),
     };
-    if (isCreating) {
-      const response = await createProduct(payload);
-      if (!response.success) {
-        addToast(response.message, "error");
-        return;
-      } else {
-        if (file) {
-          const res = await uploadImage(data, file);
+
+    try {
+      if (isCreating) {
+        const response = await createProduct(payload);
+
+        if (!response.success && !file && !productId) {
+          addToast(response.message, "error");
+          return;
+        }
+
+        const productId = response.productId;
+
+        if (file && productId) {
+          const res = await uploadImage(productId, file);
           if (!res) {
-            addToast("Tải ảnh bìa sản phẩm thất bại!", "error");
+            addToast("Tải ảnh sản phẩm thất bại!", "error");
           }
         }
-        if (activeTab == 0) {
-          fetchDisabledProduct();
-        }
-        setIsCreating(false);
-        setSelectedItem(null);
+
         addToast(response.message, "success");
-      }
-    } else {
-      const response = await updateProduct(selectedItem.maSanPham, payload);
-      if (!response.success && !file) {
-        addToast(response.message, "error");
-        return;
       } else {
+        const response = await updateProduct(selectedItem.maSanPham, payload);
+
+        if (!response.success && !file) {
+          addToast(response.message, "error");
+          return;
+        }
         if (file) {
           const res = await uploadImage(selectedItem.maSanPham, file);
-          if (!res) {
-            addToast("Cập nhật ảnh bìa sản phẩm thất bại!", "error");
+          if (!res.success) {
+            addToast("Cập nhật ảnh sản phẩm thất bại!", "error");
           }
-        }
-        if (activeTab === 1) {
-          fetchEnabledProduct();
+          addToast(res.message, "success");
         } else {
-          fetchDisabledProduct();
+          addToast(response.message, "success");
         }
-        setIsCreating(false);
-        setSelectedItem(null);
-        addToast("Cập nhật sản phẩm thành công!", "success");
       }
+
+      if (activeTab === 1) {
+        fetchEnabledProduct();
+      } else {
+        fetchDisabledProduct();
+      }
+
+      setIsCreating(false);
+      setSelectedItem(null);
+      setFile(null);
+    } catch (err) {
+      addToast("Có lỗi xảy ra!", "error");
     }
-    setFile(null);
   };
 
   const handleEnableProduct = async () => {

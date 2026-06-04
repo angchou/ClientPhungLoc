@@ -39,8 +39,6 @@ export default function IngredientPage() {
   // --- UI Interaction State ---
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isNccDropdownOpen, setIsNccDropdownOpen] = useState(false);
-  const [showDisableConfirm, setShowDisableConfirm] = useState(false);
-  const [showEnableConfirm, setShowEnableConfirm] = useState(false);
   const [searchTermNcc, setSearchTermNcc] = useState("");
 
   // --- Pagination & Filter State ---
